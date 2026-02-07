@@ -1,0 +1,117 @@
+#ifndef RANGE_H
+#define RANGE_H
+
+#include <iostream>
+#include <stdexcept>
+#include <type_traits>
+
+template <typename T>
+class Range {
+private:
+    T start_;
+    T end_;
+    T step_;
+
+    // Does this range actually move toward end_ with step_?
+    bool validDirection() const {
+        if (step_ == T{}) return false;
+        if (start_ == end_) return true;
+        if (start_ < end_) return step_ > T{};
+        return step_ < T{};
+    }
+
+public:
+    // Range(start, end) with step defaulting to 1
+    Range(T start, T end) : start_(start), end_(end), step_(static_cast<T>(1)) {
+        if (step_ == T{}) throw std::invalid_argument("step cannot be 0");
+    }
+
+    // Range(start, end, step)
+    Range(T start, T end, T step) : start_(start), end_(end), step_(step) {
+        if (step_ == T{}) throw std::invalid_argument("step cannot be 0");
+    }
+
+    int length() const {
+        if (!validDirection()) return 0;
+
+        // Count inclusive terms: start_, start_+step_, ... <=/>= end_
+        int count = 0;
+        if (start_ < end_) {
+            for (T v = start_; v <= end_; v = v + step_) ++count;
+        } else if (start_ > end_) {
+            for (T v = start_; v >= end_; v = v + step_) ++count; // step_ is negative here
+        } else {
+            count = 1;
+        }
+        return count;
+    }
+
+    T sum() const {
+        const int n = length();
+        if (n == 0) return T{};
+
+        using Acc = std::common_type_t<long double, T>;
+        Acc acc = 0;
+
+        if (start_ < end_) {
+            for (T v = start_; v <= end_; v = v + step_) acc += static_cast<Acc>(v);
+        } else if (start_ > end_) {
+            for (T v = start_; v >= end_; v = v + step_) acc += static_cast<Acc>(v);
+        } else {
+            acc += static_cast<Acc>(start_);
+        }
+
+        return static_cast<T>(acc);
+    }
+
+    T average() const {
+        const int n = length();
+        if (n == 0) throw std::out_of_range("average of empty range");
+
+        using Acc = std::common_type_t<long double, T>;
+        Acc accSum = static_cast<Acc>(sum());
+        Acc accAvg = accSum / static_cast<Acc>(n);
+        return static_cast<T>(accAvg);
+    }
+
+    T min() const {
+        const int n = length();
+        if (n == 0) throw std::out_of_range("min of empty range");
+        // With a consistent step direction, the minimum is one end of the sequence
+        return (start_ < end_) ? start_ : end_;
+    }
+
+    T max() const {
+        const int n = length();
+        if (n == 0) throw std::out_of_range("max of empty range");
+        return (start_ < end_) ? end_ : start_;
+    }
+
+    // friend ostream operator<<
+    friend std::ostream& operator<<(std::ostream& os, const Range<T>& r) {
+        const int n = r.length();
+        if (n == 0) return os;
+
+        bool first = true;
+
+        if (r.start_ < r.end_) {
+            for (T v = r.start_; v <= r.end_; v = v + r.step_) {
+                if (!first) os << ", ";
+                os << v;
+                first = false;
+            }
+        } else if (r.start_ > r.end_) {
+            for (T v = r.start_; v >= r.end_; v = v + r.step_) { // step negative
+                if (!first) os << ", ";
+                os << v;
+                first = false;
+            }
+        } else {
+            os << r.start_;
+        }
+
+        return os;
+    }
+};
+
+#endif // RANGE_H
